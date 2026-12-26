@@ -100,3 +100,7 @@ If you publish results, please cite the code and the interaction you used.
 | SNBG1, SNBG3 | M. Honma, T. Otsuka, T. Mizusaki and M. Hjorth-Jensen, RIKEN Accel. Prog. Rep. 45, 35 (2012) |
 | SN100PN, CWG | B. A. Brown, N. J. Stone, J. R. Stone, I. S. Towner and M. Hjorth-Jensen, [Phys. Rev. C 71, 044317 (2005)](https://doi.org/10.1103/PhysRevC.71.044317) |
 | jj46 | C. Yuan, Z. Liu, F. Xu *et al.*, [Phys. Lett. B 762, 237 (2016)](https://doi.org/10.1016/j.physletb.2016.09.030) |
+
+## Licence
+
+The interface and the installers in this repository are under the [MIT licence](LICENSE). It does not cover KSHELL, BIGSTICK or the interaction files, which the installer downloads from their authors and which keep their own terms. KSHELL is for academic use only.
