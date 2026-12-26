@@ -5,6 +5,13 @@ param([switch]$NoStart)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
+function Get-File([string]$url, [string]$file) {     # tries again, because downloads sometimes fail
+  foreach ($wait in 5, 20, 0) {
+    try { Invoke-WebRequest -UseBasicParsing $url -OutFile $file; return }
+    catch { if (-not $wait) { throw "Could not download $url ($_)" }; Start-Sleep $wait }
+  }
+}
+
 function Install-ShellModel([bool]$start) {
   $repo = 'Rooitier/shell-model-calculations'
   $ref = if ($env:SHELL_MODEL_REF) { $env:SHELL_MODEL_REF } else { 'main' }
@@ -19,7 +26,7 @@ function Install-ShellModel([bool]$start) {
     Write-Host "`n==> Downloading the interface to $here"
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
     New-Item -ItemType Directory -Force $tmp, $here | Out-Null
-    Invoke-WebRequest -UseBasicParsing "https://github.com/$repo/archive/refs/heads/$ref.zip" -OutFile "$tmp\new.zip"
+    Get-File "https://github.com/$repo/archive/refs/heads/$ref.zip" "$tmp\new.zip"
     Expand-Archive "$tmp\new.zip" "$tmp\new"
     $new = @(Get-ChildItem "$tmp\new")[0].FullName
     Copy-Item -Recurse -Force "$new\*" $here
@@ -29,7 +36,7 @@ function Install-ShellModel([bool]$start) {
   New-Item -ItemType Directory -Force "$tools\logs" | Out-Null
   if (-not (Test-Path "$envDir\.ready")) {
     Write-Host "`n==> Downloading a private compiler, OpenBLAS and Python (a few minutes on a normal connection)"
-    Invoke-WebRequest -UseBasicParsing $mamba -OutFile "$tools\micromamba.exe"
+    Get-File $mamba "$tools\micromamba.exe"
     if ((Get-FileHash "$tools\micromamba.exe" -Algorithm SHA256).Hash -ne $mambaSha) { throw 'The package downloader does not match its published checksum.' }
     New-Item -ItemType Directory -Force "$tools\home" | Out-Null
     # a private home folder, so that nothing is written to the user's own .conda or .mamba
@@ -37,9 +44,10 @@ function Install-ShellModel([bool]$start) {
     $env:USERPROFILE = $env:HOME = $env:APPDATA = "$tools\home"
     try {
       $packages = 'gfortran openblas python=3.12 m2-make m2-bash m2-coreutils m2-sed m2-grep m2-tar m2-gzip'
+      foreach ($wait in 20, 0) {
       $p = Start-Process "$tools\micromamba.exe" -Wait -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError "$tools\logs\packages-errors.log" `
         -ArgumentList "create -y --no-rc -r `"$tools\mamba`" -p `"$envDir`" --override-channels -c conda-forge $packages"
-      $rc = $p.ExitCode
+      $rc = $p.ExitCode; if (-not $rc -or -not $wait) { break }; Start-Sleep $wait }
     } finally { $env:USERPROFILE, $env:HOME, $env:APPDATA = $was }
     if ($rc) { Get-Content $log, "$tools\logs\packages-errors.log" -Tail 20 | Write-Host; throw "The compiler could not be downloaded. Details: $log" }
     # two conda settings files hold this folder's path without quotes, which fails if it contains a space;

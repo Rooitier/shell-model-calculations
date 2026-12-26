@@ -30,9 +30,15 @@ apple_tools() {     # Apple's command line tools hold the system files every Mac
 }
 
 build_kshell() {
-  local d; d="$(mktemp -d "${TOOLS:?}/kshell.XXXXXX")"
+  local d x; d="$(mktemp -d "${TOOLS:?}/kshell.XXXXXX")"
   if [ -f "$HERE/kshell.tar.gz" ]; then cp "$HERE/kshell.tar.gz" "$d/k.tgz"
-  else get "$KSHELL_URL" "$d/k.tgz" || true; fi
+  else
+    for x in 5 20 60 0; do        # the download page sometimes answers with a message instead of the file
+      get "$KSHELL_URL" "$d/k.tgz" || true
+      if [ -s "$d/k.tgz" ] && [ "$(sum "$d/k.tgz")" = "$KSHELL_SHA" ]; then break; fi
+      echo "KSHELL download attempt failed: $(head -c 200 "$d/k.tgz" 2>/dev/null | tr -cd '[:print:]')"; sleep $x
+    done
+  fi
   if [ ! -s "$d/k.tgz" ] || [ "$(sum "$d/k.tgz")" != "$KSHELL_SHA" ]; then
     echo "KSHELL ver.4 could not be downloaded, or the file has changed. Download 'KSHELL ver.4' from"
     echo "$KSHELL_PAGE, save it as $HERE/kshell.tar.gz and run this again."

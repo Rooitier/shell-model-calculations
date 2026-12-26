@@ -41,5 +41,12 @@ jobs:
           SHELL_MODEL_REF: ${{ github.ref_name }}
           SHELL_MODEL_NO_START: 1
         run: |
-          irm "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/install.ps1" | iex
-          if (-not (Test-Path "$env:USERPROFILE\shell-model-calculations\bigstick\bin\bigstick-openmp.x")) { exit 1 }
+          $url = "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install.ps1"
+          foreach ($i in 1..5) { try { irm $url | Out-Null; break } catch { Start-Sleep 20 } }     # GitHub is sometimes briefly busy
+          cmd /c "powershell -NoProfile -Command `"irm $url | iex`" > oneline.log 2>&1"; Get-Content oneline.log
+          if (-not (Select-String -Quiet 'Both codes agree' oneline.log)) {
+            @(Get-Item oneline.log) + @(Get-ChildItem "$env:USERPROFILE\shell-model-calculations\tools\logs\*.log" -ErrorAction SilentlyContinue) | ForEach-Object {
+              "::error title=$($_.Name)::" + ((Get-Content $_ -Tail 25 | ForEach-Object { if ($_.Length -gt 300) { $_.Substring(0, 300) } else { $_ } }) -join '%0A') }
+            exit 1
+          }
+          exit 0

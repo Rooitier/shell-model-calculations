@@ -53,6 +53,7 @@ To update, run the installer again with the one-line command. To uninstall, dele
 
 ## If something goes wrong
 
+- **A download failed, or GitHub answers "503":** run the installer again. It continues where it stopped.
 - **KSHELL could not be downloaded:** get "KSHELL ver.4" from the [KSHELL download page](https://sites.google.com/alumni.tsukuba.ac.jp/kshell-nuclear/d), save it in this folder as `kshell.tar.gz` and run the installer again.
 - **You moved the folder:** run the installer again. Your calculations are kept.
 - **Anything else:** the logs are in `tools/logs`.
