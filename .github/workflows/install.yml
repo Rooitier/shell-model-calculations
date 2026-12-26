@@ -1,0 +1,42 @@
+# Runs the installer on clean machines, exactly as a new user would.
+name: Installer
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]     # Apple silicon and Intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Double-click installer, without the machine's own compilers
+        run: env -i CI=1 HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash install.sh --no-start
+      - if: failure()
+        run: tail -n 60 tools/logs/*.log
+      - name: One-line command
+        run: curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh | env -i CI=1 HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin bash -s -- --no-start
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'fedora:latest']     # bare systems: no compiler, no Python
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 45
+    steps:
+      - name: Add only a downloader, which desktop systems already have
+        run: if command -v apt-get; then apt-get update -q && apt-get install -qy wget ca-certificates; else dnf install -qy wget tar gzip; fi
+      - uses: actions/checkout@v4
+      - name: Double-click installer
+        run: bash "./Install on Linux.sh" --no-start
+      - if: failure()
+        run: tail -n 60 tools/logs/*.log
+      - name: One-line command
+        run: wget -qO- https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh | bash -s -- --no-start

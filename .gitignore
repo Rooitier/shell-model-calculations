@@ -1,0 +1,12 @@
+# Earlier calculations and logs stay on your computer
+/interface/runs/
+*.log
+*.wav
+
+# Downloaded and built by the installer
+/kshell/
+/bigstick/
+/tools/
+
+__pycache__/
+.DS_Store

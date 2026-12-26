@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shell model calculations</title>
+<style>
+:root{color-scheme:light dark;--band:#0b1f4b;--bg:light-dark(#fff,#0a1230);--ink:light-dark(#101a35,#eef1fb);--mute:light-dark(#566080,#a3adcc);
+--line:light-dark(#cfd5e4,#2b3764);--panel:light-dark(#f3f5fa,#111c42);--hot:light-dark(#c90d52,#ff5c97);--neg:light-dark(#1f5fd0,#7fb0ff);
+--c1:light-dark(#bcd0f7,#2e4d97);--c2:light-dark(#7f9fe0,#5277cf);--c3:light-dark(#e4e7ef,#1b2549)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif}
+header{background:var(--band);color:#fff;padding:18px max(3vw,16px)}
+h1{font-size:30px;line-height:1.1;margin:0;font-weight:700}header p{margin:4px 0 0;color:#c7d2f2}
+main{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr)}
+#form{padding:20px 22px 0 max(3vw,16px);border-right:1px solid var(--line)}
+#out{padding:20px max(3vw,16px) 40px 28px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#form{border:0;padding-right:16px}#out{padding-left:16px}}
+h2{font-size:18px;margin:0 0 8px}section{margin-bottom:26px}
+button,select,input{font:inherit;color:inherit}
+select,input[type=text],input[type=number]{background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:7px 9px;min-height:40px}
+button{cursor:pointer;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:7px 13px;min-height:40px}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.on,.on:hover{background:light-dark(#0b1f4b,#23408a);border-color:light-dark(#0b1f4b,#8fabf0);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mute{color:var(--mute);font-size:14px;margin:8px 0 0}
+#snt{width:100%}#chart{width:100%;display:block;margin-top:10px;touch-action:manipulation}
+#chart rect{cursor:pointer}#chart text{pointer-events:none;fill:var(--ink)}
+.key i{display:inline-block;width:13px;height:13px;border-radius:2px;margin:0 5px 0 0;vertical-align:-1px}.key span{margin-right:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:left;font-weight:600;color:var(--mute);font-size:14px}
+td,th{padding:4px 6px 4px 0}.num{text-align:right;font-variant-numeric:tabular-nums}
+#spaces button{display:block;width:100%;text-align:left;margin-bottom:8px;padding:9px 13px;line-height:1.35}#spaces small{display:block;font-size:14px;color:var(--mute)}#spaces .on small{color:#c7d2f2}#vs{width:100%;display:block}#vs text{fill:var(--ink);font-size:14px}#vs .m{fill:var(--mute);font-size:13px}
+#orbs input[type=number]{width:62px;padding:4px 6px;min-height:36px}#orbs input[type=checkbox],label input[type=checkbox]{width:19px;height:19px;vertical-align:-4px;accent-color:var(--hot)}
+#orbs tr.off td{color:var(--mute)}#orbs tr.off td:first-child{text-decoration:line-through}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-weight:600}
+#go{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0 16px}
+#run{background:var(--hot);border-color:var(--hot);color:light-dark(#fff,#1b0610);font-weight:700;padding:10px 22px;font-size:17px}
+#est{flex:1;font-size:14px}.bad{color:var(--hot)}
+#prog{background:var(--panel);border-radius:8px;padding:14px 16px;margin-bottom:18px}#prog .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0}
+#prog .bar div{height:100%;background:var(--hot);transition:width .3s}pre{overflow-x:auto;font-size:13px;margin:8px 0 0}
+#plot{width:100%;display:block}#plot text{fill:var(--ink);font-size:14px}#plot .m{fill:var(--mute)}#plot .t{font-size:20px;font-weight:700}
+#plot .lv{cursor:pointer}#plot .lv:hover line.s,#plot .lv:focus line.s{stroke-width:5}#plot .lv:focus{outline:none}
+#info{background:var(--panel);border-radius:8px;padding:14px 16px;margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+#info h3{margin:0 0 4px;font-size:17px}.occ{display:grid;grid-template-columns:62px 1fr 74px;gap:3px 8px;font-size:14px;align-items:center}
+.occ b{height:9px;background:var(--line);border-radius:3px;overflow:hidden}.occ b i{display:block;height:100%;background:var(--neg)}
+#alt{max-width:100%}#cmp{background:var(--panel);border-radius:8px;padding:10px 14px;margin:12px 0}#hist{margin-top:30px}#hist td{border-top:1px solid var(--line)}#hist button{min-height:34px;padding:3px 10px}
+footer{border-top:1px solid var(--line);padding:24px max(3vw,16px) 32px;font-size:15px}footer>p{margin:0 0 12px;max-width:75ch}footer h3{font-size:16px;margin:0 0 6px}footer ul{margin:0;padding-left:18px}footer li{margin-bottom:6px}footer a{color:var(--neg)}.cites{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px 40px}
+[hidden]{display:none!important}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><h1>Shell model calculations</h1><p>Calculated on this computer with KSHELL or BIGSTICK</p></header>
+<main><div id="form">
+<section><h2>Shell-model code</h2><div class="row" id="code"><button data-c="kshell">kshell</button><button data-c="bigstick">BIGSTICK</button></div><p class="mute" id="cn"></p></section>
+<section><h2>Nucleus</h2><div class="row"><input type="text" id="nuc" size="7" aria-label="Nucleus, for example 20Ne" autocomplete="off"><span id="nucinfo" style="flex:1;font-size:15px"></span></div>
+<svg id="chart" role="img" aria-label="Part of the nuclear chart around the chosen nucleus. Click a nucleus to choose it, or type it above."></svg>
+<p class="mute key"><span><i style="background:var(--c1)"></i>quick</span><span><i style="background:var(--c2)"></i>heavy</span><span><i style="background:var(--c3)"></i>needs limits</span><span><i style="border:1px solid var(--line)"></i>no interaction</span></p></section>
+<section><h2>Valence space</h2><div id="spaces"></div></section>
+<div id="has"><section><h2 id="vt"></h2><svg id="vs" role="img" aria-label="Orbits of the valence space with the active nucleons filled in from the bottom"></svg><p class="mute" id="vn"></p>
+<div class="row" id="hwrow" style="margin-top:10px"><label for="hw">Excitations across shells</label><select id="hw"><option value="">no limit</option></select></div></section>
+<section><h2>Interaction</h2><select id="snt" aria-label="Interaction"></select><p class="mute" id="note"></p></section>
+<details style="margin-bottom:20px" id="limd"><summary>Limit the orbits (optional)</summary><p class="mute" id="limn"></p><div id="orbs" style="margin-top:8px"></div><button id="reset" style="margin-top:10px">Use the full space</button></details>
+<section><h2>States</h2><div class="row" id="mode"><button data-m="lowest">Lowest states</button><button data-m="spins">Chosen spins</button></div>
+<div class="row" id="low" style="margin-top:10px"><label for="count">Number per parity</label><input type="number" id="count" min="1" max="40" style="width:76px"><span class="row" id="par"></span></div>
+<div id="spins" style="margin-top:10px"></div>
+<p style="margin:12px 0 0"><label><input type="checkbox" id="trans"> Calculate E2 and M1 transitions</label></p></section>
+<details><summary>Effective charges and g-factors</summary><div class="row" style="margin-top:8px"><label>e<sub>p</sub> <input type="number" id="ep" step="0.05" style="width:84px"></label><label>e<sub>n</sub> <input type="number" id="en" step="0.05" style="width:84px"></label><label>g<sub>s</sub> factor × <input type="number" id="q" step="0.05" min="0" max="2" style="width:84px"></label></div></details>
+</div><div id="go"><div class="row"><button id="run">Calculate</button><span id="est" role="status"></span></div></div>
+</div><div id="out">
+<div id="prog" hidden><div class="row"><strong id="stage" style="flex:1"></strong><button id="stop">Stop</button></div><div class="bar"><div></div></div><span class="mute" id="secs"></span><pre id="tail" hidden></pre></div>
+<div id="res"><p class="mute" id="empty">Choose a nucleus and a valence space, then press Calculate. The level scheme appears here.</p>
+<div id="tools" class="row" hidden><span id="arrl" class="row"><label for="arr">Arrows</label><select id="arr"><option value="br">main decay branch</option><option value="e2">strongest E2</option><option value="">none</option></select></span><label for="emax">Up to</label><select id="emax"></select><span style="flex:1"></span><button id="chk"></button><select id="alt" aria-label="Compare with a different interaction or valence space"></select><button id="svgb">Save picture</button><button id="csvb">Save table</button><button id="decb">Save decays</button></div>
+<p id="cmp" hidden></p><svg id="plot" role="group" aria-label="Level scheme"></svg><p class="mute" id="cap"></p><div id="info" hidden></div></div>
+<div id="hist" hidden><h2>Earlier calculations</h2><p class="mute" style="margin:0 0 8px">Tick up to three to compare them side by side.</p><table><tbody></tbody></table></div>
+</div></main>
+<footer>
+<h2>Credits and citations</h2>
+<p>This page is only a user interface for running these calculations on your own computer. All the physics is done by the codes and interactions below, which belong to their authors. If you publish results, please cite the code and the interaction you used.</p>
+<div class="cites"><div><h3>Codes</h3><ul>
+<li><b>KSHELL</b>, <a href="https://sites.google.com/alumni.tsukuba.ac.jp/kshell-nuclear">N. Shimizu and collaborators</a>, for academic use only.<br>N. Shimizu, T. Mizusaki, Y. Utsuno and Y. Tsunoda, <a href="https://doi.org/10.1016/j.cpc.2019.06.011">Comput. Phys. Commun. 244, 372 (2019)</a><br>N. Shimizu, <a href="https://arxiv.org/abs/1310.5431">arXiv:1310.5431</a> (2013)</li>
+<li><b>BIGSTICK</b>, <a href="https://github.com/cwjsdsu/BigstickPublick">C. W. Johnson and collaborators</a>, MIT licence.<br>C. W. Johnson, W. E. Ormand and P. G. Krastev, <a href="https://doi.org/10.1016/j.cpc.2013.07.022">Comput. Phys. Commun. 184, 2761 (2013)</a><br>C. W. Johnson, W. E. Ormand, K. S. McElvain and H. Shan, <a href="https://arxiv.org/abs/1801.08432">arXiv:1801.08432</a> (2018)</li></ul></div>
+<div><h3>Interactions</h3><ul>
+<li><b>Cohen-Kurath</b>: S. Cohen and D. Kurath, <a href="https://doi.org/10.1016/0029-5582(65)90148-3">Nucl. Phys. 73, 1 (1965)</a></li>
+<li><b>YSOX</b>: C. Yuan, T. Suzuki, T. Otsuka, F. Xu and N. Tsunoda, <a href="https://doi.org/10.1103/PhysRevC.85.064324">Phys. Rev. C 85, 064324 (2012)</a></li>
+<li><b>USD</b>: B. A. Brown and B. H. Wildenthal, <a href="https://doi.org/10.1146/annurev.ns.38.120188.000333">Annu. Rev. Nucl. Part. Sci. 38, 29 (1988)</a></li>
+<li><b>USDA, USDB</b>: B. A. Brown and W. A. Richter, <a href="https://doi.org/10.1103/PhysRevC.74.034315">Phys. Rev. C 74, 034315 (2006)</a>; W. A. Richter, S. Mkhize and B. A. Brown, <a href="https://doi.org/10.1103/PhysRevC.78.064302">Phys. Rev. C 78, 064302 (2008)</a></li>
+<li><b>SDPF-M</b>: Y. Utsuno, T. Otsuka, T. Mizusaki and M. Honma, <a href="https://doi.org/10.1103/PhysRevC.60.054315">Phys. Rev. C 60, 054315 (1999)</a></li>
+<li><b>SDPF-MU</b>: Y. Utsuno, T. Otsuka, B. A. Brown, M. Honma, T. Mizusaki and N. Shimizu, <a href="https://doi.org/10.1103/PhysRevC.86.051301">Phys. Rev. C 86, 051301(R) (2012)</a></li>
+<li><b>KB3</b>: A. Abzouzi, E. Caurier and A. P. Zuker, <a href="https://doi.org/10.1103/PhysRevLett.66.1134">Phys. Rev. Lett. 66, 1134 (1991)</a></li>
+<li><b>KB3G</b>: A. Poves, J. Sánchez-Solano, E. Caurier and F. Nowacki, <a href="https://doi.org/10.1016/S0375-9474(01)00967-8">Nucl. Phys. A 694, 157 (2001)</a></li>
+<li><b>FPD6</b>: W. A. Richter, M. G. van der Merwe, R. E. Julies and B. A. Brown, <a href="https://doi.org/10.1016/0375-9474(91)90007-S">Nucl. Phys. A 523, 325 (1991)</a></li>
+<li><b>GXPF1</b>: M. Honma, T. Otsuka, B. A. Brown and T. Mizusaki, <a href="https://doi.org/10.1103/PhysRevC.65.061301">Phys. Rev. C 65, 061301(R) (2002)</a></li>
+<li><b>GXPF1A</b>: M. Honma, T. Otsuka, B. A. Brown and T. Mizusaki, <a href="https://doi.org/10.1140/epjad/i2005-06-032-2">Eur. Phys. J. A 25, Suppl. 1, 499 (2005)</a></li>
+<li><b>JUN45</b>: M. Honma, T. Otsuka, T. Mizusaki and M. Hjorth-Jensen, <a href="https://doi.org/10.1103/PhysRevC.80.064323">Phys. Rev. C 80, 064323 (2009)</a></li>
+<li><b>SNBG1, SNBG3</b>: M. Honma, T. Otsuka, T. Mizusaki and M. Hjorth-Jensen, RIKEN Accel. Prog. Rep. 45, 35 (2012)</li>
+<li><b>SN100PN, CWG</b>: B. A. Brown, N. J. Stone, J. R. Stone, I. S. Towner and M. Hjorth-Jensen, <a href="https://doi.org/10.1103/PhysRevC.71.044317">Phys. Rev. C 71, 044317 (2005)</a></li>
+<li><b>jj46</b>: C. Yuan, Z. Liu, F. Xu <i>et al.</i>, <a href="https://doi.org/10.1016/j.physletb.2016.09.030">Phys. Lett. B 762, 237 (2016)</a></li>
+</ul></div></div>
+<p class="mute">Interaction files as distributed with KSHELL.</p></footer>
+<script>{
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const get=async(u,b)=>{const r=await fetch(u,b&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j}
+const J=jj=>jj%2?jj+'/2':String(jj/2),P=p=>p>0?'+':'\u2212'
+const KEY='kshell-form',CODE={kshell:'kshell',bigstick:'BIGSTICK'},codeOf=r=>CODE[r.code||'kshell']
+let L=[],EL=[],S,shown=[],cache={},sel=null,estN=0,timer,runningId=null,dimOK=false,beside=null,pend=null
+const it=()=>L.find(x=>x.id==S.snt),cap=(t,x=it())=>x.orbits.filter(o=>o.t==t).reduce((a,o)=>a+o.j+1,0)
+const val=()=>[S.z-it().z,S.n-it().n],odd=()=>(val()[0]+val()[1])%2
+const parities=()=>{const s=new Set(it().orbits.map(o=>o.l%2));if(s.size>1)return[1,-1];return[s.has(1)&&odd()?-1:1]}
+// ---- standard valence spaces of the interactions that come with kshell
+const SP=[['p','p shell',['ckpot']],['psd','p-sd shells',['ysox'],1],['sd','sd shell',['usdb','usda','w']],['sdpf','sd-pf shells',['sdpf-mu'],1],['sdf7p3','sd shell with f7/2 and p3/2',['sdpf-m'],1],['pf','pf shell',['gxpf1a','gxpf1','kb3g','kb3','fpd6']],['fpg','f5pg9 space',['jun45']],['jj46','f5pg9 protons, 82 to 126 shell neutrons',['jj46Y16']],['sn','50 to 82 shell',['sn100pn']],['snn','50 to 82 shell, neutrons only',['snbg3','snbg1']],['cwg','50 to 82 shell protons, 82 to 126 shell neutrons',['cwg2']]]
+const byId=id=>L.find(x=>x.id==id),spaceOf=id=>SP.find(s=>s[2].includes(id))
+const ORD='0s1/2 0p3/2 0p1/2 0d5/2 1s1/2 0d3/2 0f7/2 1p3/2 0f5/2 1p1/2 0g9/2 0g7/2 1d5/2 1d3/2 2s1/2 0h11/2 0h9/2 1f7/2 1f5/2 2p3/2 2p1/2 0i13/2'.split(' '),MAG=[2,8,20,28,50,82,126]
+const ordered=(x,t)=>x.orbits.filter(o=>o.t==t).sort((a,b)=>ORD.indexOf(a.label)-ORD.indexOf(b.label))
+const fits=(x,z,n)=>z>=x.z&&z<=x.z+cap(-1,x)&&n>=x.n&&n<=x.n+cap(1,x)&&!(z==x.z&&n==x.n)
+// best first: some freedom to calculate, one major shell, not already full, then conventional order
+const options=(z,n)=>SP.map(s=>({s,x:byId(s[2][0])})).filter(o=>o.x&&fits(o.x,z,n)).map(o=>({...o,d:size(z-o.x.z,n-o.x.n,o.x)})).map(o=>({...o,rank:(o.d<.2?1000:0)+(o.s[3]?100:0)+((z==o.x.z+cap(-1,o.x)&&cap(-1,o.x)>0)+(n==o.x.n+cap(1,o.x)))*20+SP.indexOf(o.s)})).sort((a,b)=>a.rank-b.rank)
+const pl=(k,w)=>k+' '+w+(k==1?'':'s')
+// particles or holes relative to the nearest magic number
+function near(k,w,sym){const m=MAG.reduce((a,b)=>Math.abs(b-k)<Math.abs(a-k)?b:a),d=k-m;return d==0?`closed ${w} shell (${sym} = ${m})`:d>0?`${d} ${w}${d>1?'s':''} above ${sym} = ${m}`:`${pl(-d,w+' hole')} in ${sym} = ${m}`}
+function occupy(t){const x=it(),os=ordered(x,t),lim=o=>S.limits[o.i]||[0,o.j+1],f=os.map(o=>lim(o)[0]);let k=val()[t>0?1:0]-f.reduce((a,b)=>a+b,0);os.forEach((o,i)=>{const a=Math.max(0,Math.min(k,lim(o)[1]-f[i]));f[i]+=a;k-=a});return os.map((o,i)=>({o,k:f[i],off:!lim(o)[1]}))}
+function valence(){const x=it(),W=$('#vs').clientWidth||390,A={'-1':occupy(-1),1:occupy(1)},labs=ORD.filter(l=>x.orbits.some(o=>o.label==l)),rh=30,H=labs.length*rh+76+22*2
+ // magic numbers that fall between the orbits, counted separately for protons and neutrons
+ const gap={},add=(t,c0)=>{let c=c0;ordered(x,t).forEach(o=>{c+=o.j+1;if(MAG.includes(c)&&ORD.slice(0,ORD.indexOf(o.label)+1).reduce((a,l)=>a+ +l.match(/(\d+)\/2/)[1]+1,0)==c)(gap[o.label]||={})[t]=c})};add(-1,x.z);add(1,x.n)
+ const mid=W/2,side=mid-38,base=H-44;let h=`<text x="${side/2+4}" y="16" text-anchor="middle">Protons</text><text x="${mid+38+side/2-4}" y="16" text-anchor="middle">Neutrons</text>`
+ let y=base-24
+ for(const l of labs){for(const[t,x0]of[[-1,4],[1,mid+34]]){const e=A[t].find(a=>a.o.label==l);if(!e)continue;const c=e.o.j+1,w=side-4,col=t<0?'var(--hot)':'var(--neg)',dx=Math.min(20,w/c),R=Math.min(6,dx*.42)
+   h+=`<line x1="${x0}" x2="${x0+w}" y1="${y}" y2="${y}" style="stroke:${e.off?'var(--line)':'var(--mute)'}" stroke-width="1.5" ${e.off?'stroke-dasharray="3 4"':''}/>`
+   if(!e.off)for(let i=0;i<c;i++)h+=`<circle cx="${x0+w/2+(i-(c-1)/2)*dx}" cy="${y}" r="${R}" style="fill:${i<e.k?col:'var(--bg)'};stroke:${col}" stroke-width="1.3"/>`
+   if(gap[l]?.[t])h+=`<line x1="${x0}" x2="${x0+w}" y1="${y-rh/2}" y2="${y-rh/2}" style="stroke:var(--line)"/>`}
+  h+=`<text x="${mid-2}" y="${y+5}" text-anchor="middle">${l.slice(1)}</text>`
+  const g=gap[l];if(g){const v=[...new Set(Object.values(g))].join(' / ');h+=`<text class="m" x="${mid-2}" y="${y-rh/2+3}" text-anchor="middle" style="font-size:12px">${v}</text>`;y-=6}
+  y-=rh}
+ const top=y+rh-26,sh=top-24;h=`<g transform="translate(0 ${-sh})">`+h.replace(/y="16"/g,`y="${16+sh}"`)+`<rect x="2" y="${base}" width="${W-4}" height="36" rx="5" style="fill:var(--panel);stroke:var(--line)"/><text x="${mid}" y="${base+23}" text-anchor="middle">${x.z+x.n}${EL[x.z]} core, kept inert (Z = ${x.z}, N = ${x.n})</text></g>`
+ $('#vs').setAttribute('height',H-sh);$('#vs').innerHTML=h
+ const v=val(),part=(k,c,w)=>!c?`${w}s are all in the core`:k==0?`no active ${w}s`:k==c?`the ${w} space is completely full`:k<=c/2?`${pl(k,w)} in ${c} places`:`${pl(k,w)} in ${c} places, so ${pl(c-k,w+' hole')}`
+ $('#vt').textContent=(S.z+S.n)+EL[S.z]+' in the '+spaceOf(S.snt)[1]
+ const t=[part(v[0],cap(-1),'proton'),part(v[1],cap(1),'neutron')].join('; ');$('#vn').textContent=t[0].toUpperCase()+t.slice(1)+'. The picture shows the simplest filling. The calculation mixes every arrangement the space allows.'}
+function fresh(id){const x=byId(id),e=charges(x)
+ S={...S,snt:id,limits:{},parity:null,hw:startHw(x,S.z,S.n),eff:e,quench:1};fixStates()}
+function fixStates(){const p=parities();S.parity=(S.parity||[]).filter(x=>p.includes(x));if(!S.parity.length)S.parity=[...p]
+ S.spins=(S.spins||[]).filter(s=>s.jj%2==odd()&&p.includes(s.p))
+ if(!S.spins.length)S.spins=(odd()?[1,3,5]:[0,4,8]).map(jj=>({jj,p:p[0],k:2}))}
+// estimated size of the full model space: Slater determinants divided by the spread in M
+const lf=n=>{let s=0;for(let i=2;i<=n;i++)s+=Math.log10(i);return s},ch=(n,k)=>lf(n)-lf(k)-lf(n-k)
+function size(zv,nv,x=it()){let d=0,v=0;for(const[t,k]of[[-1,zv],[1,nv]]){const c=cap(t,x);d+=ch(c,k);if(c>1){let m=0;for(const o of x.orbits)if(o.t==t)for(let x=-o.j;x<=o.j;x+=2)m+=x*x/4;v+=m/c*k*(c-k)/(c-1)}}
+ return d-(v>.2?Math.log10(Math.sqrt(2*Math.PI*v)):0)-(new Set(x.orbits.map(o=>o.l%2)).size>1?.3:0)}
+function chart(){const W=$('#chart').clientWidth||390,g=28,nc=13,nr=9,c=(W-g-2)/nc,H=c*nr+22,z0=Math.max(1,S.z-4),n0=Math.max(1,S.n-6);let h='',m=''
+ for(let i=0;i<nr;i++)for(let k=0;k<nc;k++){const z=z0+i,n=n0+k;if(!EL[z])continue;const on=z==S.z&&n==S.n,o=options(z,n),d=o.length?Math.min(...o.map(q=>q.d)):null,X=g+k*c,Y=(nr-1-i)*c
+  h+=`<rect data-z="${z}" data-n="${n}" x="${X+1}" y="${Y+1}" width="${c-2}" height="${c-2}" rx="2" fill="${on?'var(--hot)':d==null?'var(--bg)':d<5?'var(--c1)':d<7?'var(--c2)':'var(--c3)'}" style="stroke:${d==null?'var(--line)':'none'}"><title>${z+n}${EL[z]}</title></rect><text x="${X+c/2}" y="${Y+c/2+4}" text-anchor="middle" font-size="11" style="fill:${on?'var(--bg)':d==null?'var(--mute)':'var(--ink)'}">${z+n}${c>34?EL[z]:''}</text>`}
+ for(let i=0;i<nr;i++)if(EL[z0+i])h+=`<text x="${g-5}" y="${(nr-1-i)*c+c/2+4}" text-anchor="end" font-size="13">${EL[z0+i]}</text>`
+ for(let k=0;k<nc;k+=2)h+=`<text x="${g+k*c+c/2}" y="${nr*c+16}" text-anchor="middle" font-size="12">${k?'':'N='}${n0+k}</text>`
+ for(const q of MAG){const i=q-z0,k=q-n0;if(i>=0&&i<nr)m+=`M${g} ${(nr-1-i)*c}h${nc*c}M${g} ${(nr-i)*c}h${nc*c}`;if(k>=0&&k<nc)m+=`M${g+k*c} 0v${nr*c}M${g+(k+1)*c} 0v${nr*c}`}
+ $('#chart').setAttribute('height',H);$('#chart').innerHTML=h+`<path d="${m}" fill="none" style="stroke:var(--ink);pointer-events:none" stroke-width="1.4"/>`}
+function drawCode(){document.querySelectorAll('#code button').forEach(b=>{const on=b.dataset.c==S.code;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})
+ $('#cn').textContent=S.code=='kshell'?'Works with every option on this page and with the largest spaces.':'Independent code, given the same interaction files as kshell. Orbits can only be on or off, and it needs more memory for large spaces. It works in single precision, so transition strengths can shift by a few percent when two levels lie within about 1 keV.'}
+function draw(){drawCode();const x=it(),op=options(S.z,S.n),has=fits(x,S.z,S.n)
+ $('#nuc').value=(S.z+S.n)+EL[S.z];$('#nucinfo').textContent=near(S.z,'proton','Z')+', '+near(S.n,'neutron','N');chart()
+ $('#spaces').innerHTML=op.length?op.map(o=>{const on=o.s==spaceOf(S.snt),zv=S.z-o.x.z,nv=S.n-o.x.n;return`<button data-s="${o.s[0]}" class="${on?'on':''}" aria-pressed="${on}"><b>${o.s[1]}</b> above ${o.x.z+o.x.n}${EL[o.x.z]}<small>${pl(zv,'active proton')}, ${pl(nv,'active neutron')}. ${o.d<.2?'Only one arrangement, so no excited states.':o.d<5?'Quick.':o.d<7?'Heavy.':o.s[3]?'Large: needs a limit on excitations across shells.':'Very large: needs limits on the orbits.'}</small></button>`}).join(''):`<p class="mute" style="margin:0">None of the interactions that come with kshell covers this nucleus${L.some(q=>q.z==S.z&&q.n==S.n)?' as anything but an inert core':''}. Choose a coloured one.</p>`
+ $('#has').hidden=!has;if(!has){estN++;clearTimeout(timer);dimOK=false;btn();$('#est').textContent='';localStorage.setItem(KEY,JSON.stringify(S));return}
+ $('#limn').textContent=S.code=='bigstick'?'BIGSTICK can switch an orbit on or off, but it cannot use a minimum or maximum in between.':''
+ valence();$('#snt').innerHTML=spaceOf(S.snt)[2].map(id=>`<option value="${id}">${esc(byId(id).name)}</option>`).join('');$('#snt').value=S.snt
+ $('#note').textContent=x.note.join(' ').replace(/^USDA sd shell.*?\.int\s*/,'')
+ $('#orbs').innerHTML=[[-1,'Proton'],[1,'Neutron']].map(([t,w])=>{const os=x.orbits.filter(o=>o.t==t);if(!os.length)return'';return`<table><thead><tr><th>${w} orbits</th><th class="num">Energy (MeV)</th><th>Min</th><th>Max</th></tr></thead><tbody>`+[...os].sort((a,b)=>a.spe-b.spe).map(o=>{const[a,b]=S.limits[o.i]||[0,o.j+1];return`<tr class="${b?'':'off'}"><td><label><input type="checkbox" id="o${o.i}" data-i="${o.i}" ${b?'checked':''}> ${o.label}</label></td><td class="num">${o.spe==null?'':o.spe.toFixed(2)}</td><td><input type="number" id="a${o.i}" data-i="${o.i}" data-k="0" min="0" max="${o.j+1}" value="${a}" aria-label="${w} ${o.label} minimum"></td><td><input type="number" id="b${o.i}" data-i="${o.i}" data-k="1" min="0" max="${o.j+1}" value="${b}" aria-label="${w} ${o.label} maximum"></td></tr>`}).join('')+'</tbody></table>'}).join('')
+ $('#hwrow').hidden=!spaceOf(S.snt)[3];$('#hw').value=S.hw??''
+ document.querySelectorAll('#mode button').forEach(b=>{b.classList.toggle('on',b.dataset.m==S.mode);b.setAttribute('aria-pressed',b.dataset.m==S.mode)})
+ $('#low').hidden=S.mode!='lowest';$('#spins').hidden=S.mode!='spins';$('#count').value=S.count
+ const ps=parities();$('#par').innerHTML=ps.length>1?ps.map(p=>`<label><input type="checkbox" id="p${p}" data-p="${p}" ${S.parity.includes(p)?'checked':''}> ${p>0?'positive':'negative'}</label>`).join(''):`<span class="mute" style="margin:0">${ps[0]>0?'positive':'negative'} parity only</span>`
+ $('#spins').innerHTML=S.spins.map((s,i)=>`<div class="row" style="margin-bottom:8px"><select id="sj${i}" data-i="${i}" data-k="jj" aria-label="Spin">${Array.from({length:16},(_,k)=>2*k+odd()).map(j=>`<option value="${j}" ${j==s.jj?'selected':''}>${J(j)}</option>`).join('')}</select><select id="sp${i}" data-i="${i}" data-k="p" aria-label="Parity">${ps.map(p=>`<option value="${p}" ${p==s.p?'selected':''}>${P(p)}</option>`).join('')}</select><label>how many <input type="number" id="sk${i}" data-i="${i}" data-k="k" min="1" max="30" value="${s.k}" style="width:70px"></label><button data-del="${i}" aria-label="Remove spin ${J(s.jj)}">Remove</button></div>`).join('')+'<button id="add">Add a spin</button>'
+ $('#trans').checked=S.trans;$('#ep').value=S.eff[0];$('#en').value=S.eff[1];$('#q').value=S.quench
+ localStorage.setItem(KEY,JSON.stringify(S));estimate()}
+const body=()=>({code:S.code,snt:S.snt,z:S.z,n:S.n,limits:S.limits,hw:S.hw,parity:S.parity,trans:S.trans,eff:S.eff,quench:S.quench,states:{mode:S.mode,count:S.count,spins:S.spins}})
+const big=d=>d<1e4?d.toLocaleString('en'):d<1e6?Math.round(d/1e3)+' thousand':(d/1e6).toPrecision(3)+' million'
+const btn=()=>{$('#run').disabled=!!runningId||!dimOK}
+function estimate(){clearTimeout(timer);const k=++estN;dimOK=false;btn();$('#est').className='';$('#est').textContent='Counting configurations…'
+ timer=setTimeout(async()=>{try{const r=await get('/api/estimate',body());if(k!=estN)return;dimOK=r.ok
+  $('#est').textContent=big(r.max)+(r.max==1?' configuration':' configurations')+(r.mem?(r.ok?(r.mem>5e8?`, up to ${(r.mem/1e9).toPrecision(2)} GB of memory`:''):`. BIGSTICK needs about ${Math.round(r.mem/1e9)} GB of memory for that. Limit the space or use kshell.`):r.ok?(r.max>3e5?`, up to ${(r.disk/1e9).toPrecision(2)} GB of temporary disk space`:''):`. That needs about ${Math.round(r.disk/1e9)} GB of disk space. Limit the orbits.`);$('#est').className=r.ok?'':'bad'}
+  catch(e){if(k!=estN)return;$('#est').textContent=e.message;$('#est').className='bad'}btn()},350)}
+$('#snt').onchange=e=>{const{limits,hw}=S,o=it();fresh(e.target.value);if(JSON.stringify(o.orbits.map(q=>q.label+q.t))==JSON.stringify(it().orbits.map(q=>q.label+q.t))){S.limits=limits;S.hw=hw}draw()}
+$('#code').onclick=e=>{const c=e.target.dataset.c;if(c){S.code=c;draw()}}
+$('#spaces').onclick=e=>{const b=e.target.closest('button');if(b){S.chosen=true;fresh(SP.find(s=>s[0]==b.dataset.s)[2][0]);draw()}}
+function pick(z,n){const o=S.snt;S.z=z;S.n=n;const op=options(z,n),cur=op.find(q=>q.s==spaceOf(o));if(cur&&S.chosen&&cur.rank<1000){S.limits={};fixStates()}else if(op.length){S.chosen=false;fresh(op[0].s[2][0])}draw()}
+$('#chart').onclick=e=>{const d=e.target.dataset;if(d.z)pick(+d.z,+d.n)}
+$('#nuc').onchange=e=>{const m=e.target.value.replace(/[\s-]/g,'').match(/^(?:(\d+)([a-z]+)|([a-z]+)(\d+))$/i)
+ const z=m?EL.findIndex((s,i)=>i&&s.toLowerCase()==(m[2]||m[3]).toLowerCase()):-1,n=m?+(m[1]||m[4])-z:0
+ if(z<1||n<1||n>200){$('#nucinfo').textContent='Type it like 20Ne.';return}pick(z,n)}
+$('#orbs').onchange=e=>{const d=e.target.dataset,o=it().orbits.find(o=>o.i==d.i),m=o.j+1,l=[...(S.limits[o.i]||[0,m])]
+ if(d.k==null){l[0]=0;l[1]=e.target.checked?m:0}else{l[d.k]=Math.max(0,Math.min(m,Math.round(+e.target.value)||0));if(l[0]>l[1])l[1-d.k]=l[d.k]}
+ if(l[0]==0&&l[1]==m)delete S.limits[o.i];else S.limits[o.i]=l;const id=e.target.id;draw();document.getElementById(id)?.focus()}
+for(let i=0;i<=8;i++)$('#hw').add(new Option(i?`at most ${i}ħω`:'none (0ħω)',i))
+$('#hw').onchange=e=>{S.hw=e.target.value===''?null:+e.target.value;draw()}
+$('#reset').onclick=()=>{S.limits={};S.hw=null;draw()}
+$('#mode').onclick=e=>{if(e.target.dataset.m){S.mode=e.target.dataset.m;draw()}}
+$('#count').onchange=e=>{S.count=Math.max(1,Math.min(40,Math.round(+e.target.value)||8));draw()}
+$('#par').onchange=e=>{const p=+e.target.dataset.p;S.parity=e.target.checked?[...S.parity,p].sort((a,b)=>b-a):S.parity.filter(x=>x!=p);if(!S.parity.length)S.parity=[-p];draw()}
+$('#spins').onchange=e=>{const d=e.target.dataset;S.spins[d.i][d.k]=d.k=='k'?Math.max(1,Math.min(30,Math.round(+e.target.value)||1)):+e.target.value;draw()}
+$('#spins').onclick=e=>{if(e.target.dataset.del){if(S.spins.length>1)S.spins.splice(e.target.dataset.del,1);draw()}else if(e.target.id=='add'){S.spins.push({jj:Math.max(...S.spins.map(s=>s.jj))+2,p:parities()[0],k:1});draw()}}
+$('#trans').onchange=e=>{S.trans=e.target.checked;draw()}
+for(const[i,f]of[['ep',v=>S.eff=[v,S.eff[1]]],['en',v=>S.eff=[S.eff[0],v]],['q',v=>S.quench=v]])$('#'+i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v))f(v);draw()}
+$('#run').onclick=async()=>{try{const p=pend&&pend.z==S.z&&pend.n==S.n&&pend.snt==S.snt?pend:null,j=await get('/api/run',{...body(),...(p?{osc:p.osc}:{})});beside=p?p.keep:null;pend=null;runningId=j.id;btn();poll()}catch(e){$('#est').textContent=e.message;$('#est').className='bad'}}
+const swap=r=>r.code=='bigstick'?'kshell':'bigstick'
+$('#chk').onclick=async()=>{const r=cache[shown[0]];try{const j=await get('/api/run',{...r.input,code:swap(r)});beside=[r.id];runningId=j.id;btn();plot();poll();$('#prog').scrollIntoView({block:'nearest'})}catch(e){$('#cmp').hidden=false;$('#cmp').textContent=e.message}}
+$('#alt').onchange=async e=>{const id=e.target.value,keep=[...shown],r=cache[keep[0]];if(!id)return
+ const say=m=>{e.target.value='';$('#cmp').hidden=false;$('#cmp').textContent=m},other=spaces([r]).some(y=>y.id==id),q=other?elsewhere(r,id):versus(r,id)
+ try{if(other){let c,cost='';for(const h of spaceOf(id)[3]&&id!='sdpf-mu'?[null,2,1]:[q.hw])try{q.hw=h;c=await get('/api/estimate',q);if(c.ok&&c.max<=3e5)break}catch(x){cost=x.message;c=null}
+  if(!c&&!cost.includes('too large'))throw Error(cost)
+  if(!c||!c.ok||c.max>3e5){Object.assign(S,{code:q.code,z:r.z,n:r.n,chosen:true,snt:id,limits:{},hw:q.hw,parity:q.parity,eff:q.eff,trans:q.trans,quench:q.quench??1,mode:q.states.mode,count:q.states.count??8,spins:q.states.spins});fixStates();draw();pend={keep,z:r.z,n:r.n,snt:id,osc:q.osc}
+   return say(`${spaceOf(id)[1]}: ${c?`${big(c.max)} configurations, ${c.ok?'which could take many minutes or more':'too many for this computer'}`:'too large for this computer without limits'}. It is set up on the left. Limit the orbits or the excitations there, then press Calculate. The result will appear next to this one.`)}}
+  const j=await get('/api/run',q);beside=keep;runningId=j.id;btn();plot();poll();$('#prog').scrollIntoView({block:'nearest'})}catch(x){say(x.message)}}
+$('#stop').onclick=()=>get('/api/cancel',{})
+async function poll(){let j;try{j=await get('/api/job')}catch{$('#prog').hidden=false;$('#stage').textContent='The program has stopped. Start it again and reload this page.';runningId=null;return}
+ const run=j.state=='running';$('#prog').hidden=j.state!='running'&&j.state!='failed';$('#stop').hidden=!run
+ $('#stage').textContent=run?j.stage:j.error||'';$('#prog .bar').hidden=!run;$('#prog .bar div').style.width=100*(j.step+.3)/(j.steps+.3)+'%'
+ $('#secs').textContent=run?`Step ${Math.min(j.step+1,j.steps)} of ${j.steps}, ${Math.round(j.seconds)} s`:'';$('#tail').hidden=run||!j.tail;$('#tail').textContent=j.tail||''
+ if(run){runningId=j.id;btn();setTimeout(poll,500)}else if(runningId){const id=runningId;runningId=null;btn();if(j.state=='done'){shown=[...(beside||[]),id];sel=null;await load()}else plot();beside=null;hist()}}
+async function load(){for(const i of shown)cache[i]||=await get('/api/result/'+i);const m=Math.max(...shown.map(i=>cache[i].levels.at(-1).ex)),o=[...new Set([2,4,6,8,10,15,20].filter(e=>e<m))];$('#emax').innerHTML='<option value="">all levels</option>'+o.map(e=>`<option value="${e}">${e} MeV</option>`).join('');plot()}
+async function hist(){const h=await get('/api/history');$('#hist').hidden=!h.length
+ $('#hist tbody').innerHTML=h.slice(0,60).map(r=>`<tr><td><label><input type="checkbox" id="h-${esc(r.id)}" value="${esc(r.id)}" ${shown.includes(r.id)?'checked':''}> <b>${r.a}${esc(r.el)}</b></label></td><td>${esc(r.name)}</td><td>${codeOf(r)}</td><td>${r.count} level${r.count==1?'':'s'}</td><td class="mute">${esc(r.when)}</td></tr>`).join('');return h}
+$('#hist').onchange=async e=>{const v=e.target.value;shown=e.target.checked?[...shown,v].slice(-3):shown.filter(x=>x!=v);sel=null;await load();hist()}
+const wu=(k,A)=>k=='E2'?1.2**4/(4*Math.PI)*.36*A**(4/3):10/Math.PI*.5625
+// gamma rates in 1/s: 1.225e9 E^5 B(E2) and 1.758e13 E^3 B(M1), E in MeV, B in e2fm4 and muN2, with the calculated energies
+function decays(r,i){const m={},l=r.levels
+ for(const q of r.trans)if(q.f==i){const E=l[i].ex-l[q.t].ex,d=m[q.t]||={f:i,t:q.t,E,E2:0,M1:0,rE2:0,rM1:0};d[q.kind]=q.b;d['r'+q.kind]=q.kind=='E2'?1.225e9*E**5*q.b:1.758e13*E**3*q.b}
+ const a=Object.values(m).filter(d=>d.rE2+d.rM1>0),s=a.reduce((x,d)=>x+d.rE2+d.rM1,0);a.forEach(d=>d.br=100*(d.rE2+d.rM1)/s);return a.sort((x,y)=>y.br-x.br)}
+const pct=b=>b>=99.95&&b<100?'>99.9':b>=10?b.toFixed(1):b>=.1?b.toFixed(2):b>=.01?b.toFixed(3):'<0.01'
+// lower levels of opposite parity: decays to them (E1, M2, E3...) are not calculated
+const other=(r,i)=>r.levels.some(q=>q.i<i&&q.p!=r.levels[i].p)
+function plot(){const R=shown.map(i=>cache[i]).filter(Boolean),svg=$('#plot');$('#empty').hidden=R.length>0;$('#chk').hidden=R.length!=1;if(R.length==1){$('#chk').textContent='Check with '+CODE[swap(R[0])];$('#chk').disabled=!!runningId}{const v=R.length&&R.length<3&&new Set(R.map(r=>r.a+r.el)).size==1,o=v?rivals(R):[],w=v?spaces(R):[],opt=(x,t)=>`<option value="${x.id}">${esc(t)}</option>`,no=t=>`<option disabled>${t}</option>`
+  $('#alt').hidden=!v;$('#alt').disabled=!!runningId;$('#alt').innerHTML=`<option value="">Compare with…</option><optgroup label="Same space, other interaction">${o.map(x=>opt(x,x.name)).join('')||no('none available')}</optgroup><optgroup label="Other valence space">${w.map(x=>opt(x,`${spaceOf(x.id)[1]} above ${core(x)}, ${x.name}`)).join('')||no('none available')}</optgroup>`}compare(R);$('#tools').hidden=!R.length
+ if(!R.length){svg.innerHTML='';svg.setAttribute('height',0);$('#cap').textContent='';$('#info').hidden=true;return}
+ $('#decb').hidden=$('#arrl').hidden=!R.some(r=>r.hasTrans)
+ const W=svg.clientWidth,em=parseFloat($('#emax').value)||Infinity,vis=R.map(r=>r.levels.filter(l=>l.ex<=em)),n=Math.max(...vis.map(v=>v.length))
+ const H=Math.max(460,Math.min(1100,n*21+90)),top=70,bot=H-22,mx=Math.max(1,...vis.flat().map(l=>l.ex))*1.02,y=e=>bot-(bot-top)*e/mx,ax=44,cw=(W-ax)/R.length
+ const step=[.1,.2,.5,1,2,5,10,20].find(s=>mx/s<=9)||50;let h='',top2=''
+ for(let e=0;e<=mx;e+=step)h+=`<line x1="${ax-6}" x2="${ax}" y1="${y(e)}" y2="${y(e)}" style="stroke:var(--mute)"/><text class="m" x="${ax-10}" y="${y(e)+5}" text-anchor="end">${+e.toFixed(1)}</text>`
+ h+=`<line x1="${ax}" x2="${ax}" y1="${top}" y2="${bot}" style="stroke:var(--mute)"/><text class="m" x="2" y="${top-22}">E (MeV)</text>`
+ R.forEach((r,c)=>{const v=vis[c],x0=ax+c*cw+18,x1=ax+(c+1)*cw-6,a=x0+62,b=Math.max(a+20,x1-76),mid=(a+b)/2
+  h+=`<text class="t" x="${mid}" y="22" text-anchor="middle">${r.a}${esc(r.el)}</text><text class="m" x="${mid}" y="42" text-anchor="middle">${esc(r.name)}, ${codeOf(r)}</text>`
+  // spread labels so that close levels stay readable
+  const g=16,t=v.map(l=>y(l.ex));for(let i=1;i<t.length;i++)t[i]=Math.min(t[i],t[i-1]-g);if(t.length&&t.at(-1)<top-6){t[t.length-1]=top-6;for(let i=t.length-2;i>=0;i--)t[i]=Math.max(t[i],t[i+1]+g)}
+  const how=$('#arr').value;if(r.hasTrans&&how){const u=wu('E2',r.a),me=sel&&sel[0]==r.id?sel[1]:-1
+   const A=how=='e2'?v.map(l=>r.trans.filter(q=>q.f==l.i&&q.kind=='E2'&&q.b/u>.1).sort((p,q)=>q.b-p.b)[0]).filter(Boolean).map(q=>({...q,w:q.b,tip:`B(E2) = ${(q.b/u).toFixed(1)} W.u.`}))
+    :v.flatMap(l=>decays(r,l.i).filter((d,k)=>!k||(l.i==me&&d.br>=1)).map(d=>({...d,w:d.br,tip:`${pct(d.br)}% branch`,lab:l.i==me?pct(d.br)+'%':''})))
+   const bm=Math.max(...A.map(q=>q.w))
+   A.forEach((q,i)=>{const X=a+(b-a)*(i+1)/(A.length+1),y1=y(r.levels[q.f].ex),y2=y(r.levels[q.t].ex),w=1+4*q.w/bm,k=Math.min(4+w,Math.max(2,y2-y1)),on=q.f==me
+    h+=`<g style="stroke:${on?'var(--hot)':'var(--c2)'};fill:${on?'var(--hot)':'var(--c2)'}"><line x1="${X}" x2="${X}" y1="${y1}" y2="${y2-k}" stroke-width="${w}"/><path stroke="none" d="M${X-k*.8} ${y2-k}h${k*1.6}L${X} ${y2}z"/><title>${q.tip}</title></g>`;if(q.lab)top2+=`<text x="${X}" y="${y1-7}" text-anchor="middle" style="font-size:13px;fill:var(--hot);stroke:var(--bg);stroke-width:4px;paint-order:stroke">${esc(q.lab)}</text>`})}
+  v.forEach((l,i)=>{const Y=y(l.ex),on=sel&&sel[0]==r.id&&sel[1]==l.i,col=on?'var(--hot)':l.p<0?'var(--neg)':'var(--ink)',f=`style="fill:${col}${on?';font-weight:700':''}"`
+   h+=`<g class="lv" tabindex="0" role="button" aria-label="${J(l.jj)}${P(l.p)} at ${l.ex.toFixed(3)} MeV" data-r="${esc(r.id)}" data-i="${l.i}"><rect x="${x0-10}" y="${t[i]-8}" width="${x1-x0+10}" height="16" fill="transparent"/><g style="stroke:${col}"><line class="s" x1="${a}" x2="${b}" y1="${Y}" y2="${Y}" stroke-width="${on?4:2.2}"/><path fill="none" stroke-width=".8" d="M${a} ${Y}L${a-16} ${t[i]}M${b} ${Y}L${b+16} ${t[i]}"/></g><text x="${a-20}" y="${t[i]+5}" text-anchor="end" ${f}>${J(l.jj)}<tspan dy="-5" font-size="12">${P(l.p)}</tspan></text><text x="${b+20}" y="${t[i]+5}" ${f}>${l.ex.toFixed(3)}</text></g>`})})
+ svg.setAttribute('height',H);svg.innerHTML=h+top2
+ $('#cap').textContent=R.map(r=>{const g=r.levels[0];return`${r.a}${r.el}, ${r.name}, ${codeOf(r)}: lowest state ${g.e.toFixed(3)} MeV relative to the core, ${big(r.dim)} configurations, ${r.seconds} s.`+(limits(r)?' '+limits(r):'')+(r.warn?' Warning: some states did not fully converge.':'')+(r.dropped?` Warning: ${r.dropped} state${r.dropped==1?' is':'s are'} left out because the spin could not be separated. Use Chosen spins to find ${r.dropped==1?'it':'them'}.`:'')}).join(' ')+' Click a level for its details.'
+ info()}
+// the same problem apart from the interaction? orbits of a species without active nucleons do not matter
+const act=(x,z,n)=>x.orbits.filter(o=>o.t<0?z>x.z:n>x.n),spaceKey=(x,z,n)=>[x.z,x.n,...act(x,z,n).map(o=>o.t+o.label).sort()].join()
+const inter=r=>byId(r.snt),oscOf=r=>r.input.osc||+(inter(r)?.params.hw_type||(inter(r)?.z==8&&inter(r)?.n==8?2:1))
+const lims=r=>act(inter(r),r.z,r.n).filter(o=>{const l=r.input.limits?.[o.i];return l&&(l[0]>0||l[1]<=o.j)}).map(o=>[o.t+o.label,r.input.limits[o.i]]).sort()
+const rivals=R=>{const r=R[0],x=inter(r);return x?L.filter(y=>!R.some(q=>q.snt==y.id)&&fits(y,r.z,r.n)&&spaceKey(y,r.z,r.n)==spaceKey(x,r.z,r.n)):[]}
+// other valence spaces that can hold this nucleus
+const spaces=R=>{const r=R[0],x=inter(r);return x?L.filter(y=>!R.some(q=>q.snt==y.id)&&fits(y,r.z,r.n)&&spaceKey(y,r.z,r.n)!=spaceKey(x,r.z,r.n)).sort((a,b)=>SP.indexOf(spaceOf(a.id))-SP.indexOf(spaceOf(b.id))):[]}
+const core=x=>`${x.z+x.n}${EL[x.z]}`,charges=x=>(x.params.eff_charge||'1.5, 0.5').split(',').map(Number),startHw=(x,z,n)=>spaceOf(x.id)[3]&&(x.id=='sdpf-mu'||size(z-x.z,n-x.n,x)>=7)?1:null
+// same nucleus and states in another space: that space's own effective charges and starting limit, the same oscillator length
+function elsewhere(r,id){const y=byId(id),ps=new Set(y.orbits.map(o=>o.l%2)).size>1?[1,-1]:[y.orbits[0].l%2&&(r.z-y.z+r.n-y.n)%2?-1:1],t=r.input.states,spins=(t.spins||[]).filter(q=>ps.includes(q.p))
+ return{...r.input,code:r.code||'kshell',snt:id,limits:{},hw:startHw(y,r.z,r.n),parity:ps,eff:charges(y),osc:oscOf(r),states:{...t,mode:t.mode=='spins'&&spins.length?'spins':'lowest',spins}}}
+function versus(r,id){const y=byId(id),m=Object.fromEntries(lims(r).map(([k,l])=>[y.orbits.find(o=>o.t+o.label==k).i,l]));return{...r.input,code:r.code||'kshell',snt:id,limits:m,osc:oscOf(r)}}
+function compare(R){const c=$('#cmp');c.hidden=true;if(R.length<2||new Set(R.map(r=>r.a+r.el)).size>1||!R.every(inter))return
+ const d=[],many=(f,Q=R)=>new Set(Q.map(f)).size>1,both=(f,Q=R)=>Q.map(f).join(' / '),T=R.filter(r=>r.hasTrans),lim=r=>limits(r).replace(/^Limits: |\.$/g,'')||'none'
+ const space=many(r=>spaceKey(inter(r),r.z,r.n)),others=many(r=>r.name),codes=many(codeOf)
+ if(space||many(r=>JSON.stringify(lims(r))+(r.input.hw??'')))if(many(lim))d.push(`limits: ${both(lim)}`)
+ const tm=(f,w)=>{if(many(f,T))d.push(`${w}: ${both(f,T)}`)}
+ tm(r=>(r.input.eff||[1.5,.5]).join(', '),'effective charges');tm(r=>r.input.quench??1,'spin g-factor scaling');tm(r=>inter(r).params.gs||'free','spin g-factors');tm(r=>oscOf(r)==1?'41A^-1/3':'45A^-1/3 - 25A^-2/3','oscillator energy, which scales B(E2)')
+ c.hidden=false
+ if(space||others||d.length){const a=R[0],nm=l=>`${J(l.jj)}<sup>${P(l.p)}</sup><sub>${l.nj}</sub>`,who=r=>esc(space?`${spaceOf(r.snt)[1]} (${r.name})`:r.name)
+  const out=!space&&!others?[]:R.slice(1).filter(b=>b.snt!=a.snt).map(b=>{const D=a.levels.map(l=>[l,b.levels.find(q=>q.jj==l.jj&&q.p==l.p&&q.nj==l.nj)]).filter(q=>q[1]&&(q[0].ex||q[1].ex))
+   if(!D.length)return`${who(b)} and ${who(a)} have no excited levels in common`
+   const e=D.map(q=>q[1].ex-q[0].ex),w=e.reduce((k,v,i)=>Math.abs(v)>Math.abs(e[k])?i:k,0),rms=Math.sqrt(e.reduce((s,v)=>s+v*v,0)/e.length)
+   return`${who(b)} against ${who(a)}: excitation energies differ by ${rms.toFixed(2)} MeV (rms) over ${D.length} level${D.length==1?'':'s'}, most for ${nm(D[w][0])} (${e[w]>=0?'+':'\u2212'}${Math.abs(e[w]).toFixed(2)} MeV)`})
+  const g=r=>`${J(r.levels[0].jj)}${P(r.levels[0].p)}`
+  c.innerHTML=(space?`<b>Different valence spaces${codes?' and codes':''}.</b> ${esc(both(r=>`${spaceOf(r.snt)[1]} above ${core(inter(r))}, ${r.name}`))}.`:others?`<b>Same space, different interactions${codes?' and codes':''}.</b>`:`<b class="bad">Not the same settings${codes?', and different codes':''}.</b>`)
+   +(out.length?` ${out.join('. ')}. Levels are matched by spin, parity and order.`:'')+(d.length?` Also different: ${esc(d.join('; '))}.`:others||space?' All other settings are the same.':'')
+   +(many(g)?` <b class="bad">The lowest state differs</b> (${both(g)}), and each run counts excitation energy from its own lowest state.`:'')+(many(r=>core(inter(r)))?' The cores differ, so compare excitation energies, not the total energies below.':'');return}
+ if(new Set(R.map(codeOf)).size<2){c.hidden=true;return}
+ const [a,b]=[R[0],R.find(r=>codeOf(r)!=codeOf(R[0]))],k=l=>[l.jj,l.p,l.nj].join(),m=new Map(b.levels.map(l=>[k(l),l])),com=a.levels.filter(l=>m.has(k(l)))
+ const de=1e3*Math.max(...com.map(l=>Math.abs(l.e-m.get(k(l)).e)));let t=`<b>Same problem in ${codeOf(a)} and ${codeOf(b)}.</b> ${com.length} level${com.length==1?'':'s'} in common, with energies that agree to ${de<.1?'better than 0.1':de.toFixed(1)} keV`
+ if(a.hasTrans&&b.hasTrans){const kt=(r,q)=>k(r.levels[q.f])+'>'+k(r.levels[q.t])+q.kind,M=new Map(b.trans.map(q=>[kt(b,q),q.b])),w={E2:0,M1:0};let n=0;for(const q of a.trans){const v=M.get(kt(a,q));if(v!=null){n++;w[q.kind]=Math.max(w[q.kind],Math.abs(v-q.b))}}
+  if(n)t+=`. Largest difference in ${n} transition strengths: ${w.E2.toFixed(3)} e²fm⁴ for B(E2) and ${w.M1.toFixed(4)} µ<sub>N</sub>² for B(M1)`}
+ if(de>5)t+='. <b class="bad">That is larger than expected</b>, so check that both runs converged';c.innerHTML=t+'.'}
+function limits(r){const q=r.input,x=L.find(l=>l.id==r.snt),a=Object.entries(q.limits||{}).map(([i,[m,k]])=>{const o=x?.orbits.find(o=>o.i==i);return o?`${o.t<0?'proton':'neutron'} ${o.label} ${k?`${m} to ${k}`:'off'}`:''});if(q.hw!=null)a.push(`at most ${q.hw}ħω`);return a.length?'Limits: '+a.join(', ')+'.':''}
+function info(){const r=sel&&cache[sel[0]],l=r&&r.levels[sel[1]];$('#info').hidden=!l;if(!l)return
+ const x=L.find(q=>q.id==r.snt),pr=x.orbits.filter(o=>o.t<0),ne=x.orbits.filter(o=>o.t>0)
+ const occ=(os,v)=>os.map((o,i)=>`<span>${o.label}</span><b><i style="width:${100*(v[i]||0)/(o.j+1)}%"></i></b><span class="num">${(v[i]||0).toFixed(2)} / ${o.j+1}</span>`).join('')
+ const nm=q=>`${J(q.jj)}<sup>${P(q.p)}</sup><sub>${q.nj}</sub>`,tr=decays(r,l.i)
+ $('#info').innerHTML=`<div><h3>${r.a}${esc(r.el)}, ${nm(l)}</h3>Excitation energy ${l.ex.toFixed(3)} MeV<br>Energy ${l.e.toFixed(3)} MeV relative to the core${l.tt>=0?`<br>Isospin T = ${J(l.tt)}`:''}${l.hcm!=null?`<br>⟨H<sub>cm</sub>⟩ = ${l.hcm.toFixed(3)}`:''}</div>`
+ +(pr.length?`<div><h3>Protons in each orbit</h3><div class="occ">${occ(pr,l.occ[0])}</div></div>`:'')+(ne.length?`<div><h3>Neutrons in each orbit</h3><div class="occ">${occ(ne,l.occ[1])}</div></div>`:'')
+ +(r.hasTrans?`<div style="grid-column:1/-1"><h3>Decays and branching ratios</h3>${tr.length?`<div style="overflow-x:auto"><table id="dec"><thead><tr><th>To</th><th class="num">E<sub>γ</sub> (MeV)</th><th class="num">Branch</th><th class="num">B(E2) e²fm⁴ (W.u.)</th><th class="num">B(M1) µ<sub>N</sub>² (W.u.)</th></tr></thead><tbody>${tr.map(d=>`<tr><td>${nm(r.levels[d.t])}</td><td class="num">${d.E.toFixed(3)}</td><td class="num"><b>${esc(pct(d.br))}%</b></td><td class="num">${d.E2?`${d.E2.toFixed(d.E2<.1?4:1)} (${(d.E2/wu('E2',r.a)).toFixed(d.E2<.1?4:1)})`:'0'}</td><td class="num">${d.M1?`${d.M1.toFixed(4)} (${(d.M1/wu('M1',r.a)).toFixed(4)})`:'0'}</td></tr>`).join('')}</tbody></table></div>`:l.i?'<p style="margin:0">No E2 or M1 decay to a lower level in this calculation.</p>':'<p style="margin:0">This is the lowest level.</p>'}`
+ +(l.i?`<p class="mute">${other(r,l.i)?'<b class="bad">Incomplete:</b> there are lower levels of opposite parity, and decays to them (E1, M2, E3) are not calculated. The real branches shown here will be smaller. ':''}Branches use the calculated energies and count only E2 and M1 gamma decay to the levels in this calculation.${r.input.states.mode=='spins'?' Only the spins you chose are included, so other decays may be missing.':''}</p>`:'')+'</div>':'<p class="mute" style="grid-column:1/-1;margin:0">No transitions in this run. Tick Calculate E2 and M1 transitions and calculate again to get branching ratios.</p>')}
+const choose=e=>{const g=e.target.closest('.lv');if(!g)return;sel=[g.dataset.r,+g.dataset.i];plot();document.querySelector(`.lv[data-r="${CSS.escape(sel[0])}"][data-i="${sel[1]}"]`)?.focus({preventScroll:true})}
+$('#plot').onclick=choose;$('#plot').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();choose(e)}}
+$('#arr').onchange=$('#emax').onchange=plot
+$('#decb').onclick=()=>save('nucleus,interaction,code,from_2J,from_parity,from_number,from_Ex_MeV,to_2J,to_parity,to_number,to_Ex_MeV,Egamma_MeV,branch_percent_E2_M1_only,BE2_e2fm4,BM1_muN2,opposite_parity_decays_missing\n'+shown.map(i=>cache[i]).flatMap(r=>r.levels.flatMap(l=>decays(r,l.i).map(d=>{const t=r.levels[d.t];return[r.a+r.el,r.name,codeOf(r),l.jj,l.p,l.nj,l.ex,t.jj,t.p,t.nj,t.ex,d.E.toFixed(5),d.br.toPrecision(5),d.E2,d.M1,other(r,l.i)?'yes':'no'].join()}))).join('\n')+'\n','text/csv',fname()+'_decays.csv')
+const save=(d,t,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d],{type:t}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)}
+const fname=()=>shown.map(i=>cache[i].a+cache[i].el+'_'+cache[i].snt+'_'+codeOf(cache[i])).join('_vs_')
+$('#svgb').onclick=()=>{const s=$('#plot'),k=s.cloneNode(true),A=s.querySelectorAll('*'),B=k.querySelectorAll('*');A.forEach((e,i)=>{const c=getComputedStyle(e);B[i].setAttribute('style',`fill:${c.fill};stroke:${c.stroke};font:${c.fontWeight} ${c.fontSize} sans-serif`)})
+ k.setAttribute('xmlns','http://www.w3.org/2000/svg');k.setAttribute('width',s.clientWidth);k.setAttribute('style','background:'+getComputedStyle(document.body).backgroundColor);save(new XMLSerializer().serializeToString(k),'image/svg+xml',fname()+'.svg')}
+$('#csvb').onclick=()=>save('nucleus,interaction,code,2J,parity,number,2T,E_MeV,Ex_MeV\n'+shown.map(i=>cache[i]).flatMap(r=>r.levels.map(l=>[r.a+r.el,r.name,codeOf(r),l.jj,l.p,l.nj,l.tt,l.e,l.ex].join())).join('\n')+'\n','text/csv',fname()+'.csv')
+let W0=innerWidth;addEventListener('resize',()=>{if(innerWidth!=W0){W0=innerWidth;draw();plot()}})
+;(async()=>{const d=await get('/api/interactions');L=d.list;EL=d.el
+ try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
+ if(!S||!L.some(x=>x.id==S.snt)){S={snt:'usdb',z:10,n:10,mode:'lowest',count:8,trans:true};fresh('usdb')}
+ for(const x of L)if(!spaceOf(x.id))SP.push([x.id,x.name,[x.id]])
+ S.code=CODE[S.code]?S.code:'kshell';if(!d.big)$('#code [data-c=bigstick]').disabled=true
+ draw();const h=await hist();if(h.length){shown=[h[0].id];await load();hist()}poll()})()
+}</script></body></html>
