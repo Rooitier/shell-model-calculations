@@ -168,7 +168,7 @@ const big=d=>d<1e4?d.toLocaleString('en'):d<1e6?Math.round(d/1e3)+' thousand':(d
 const btn=()=>{$('#run').disabled=!!runningId||!dimOK}
 function estimate(){clearTimeout(timer);const k=++estN;dimOK=false;btn();$('#est').className='';$('#est').textContent='Counting configurations…'
  timer=setTimeout(async()=>{try{const r=await get('/api/estimate',body());if(k!=estN)return;dimOK=r.ok
-  $('#est').textContent=big(r.max)+(r.max==1?' configuration':' configurations')+(r.mem?(r.ok?(r.mem>5e8?`, up to ${(r.mem/1e9).toPrecision(2)} GB of memory`:''):`. BIGSTICK needs about ${Math.round(r.mem/1e9)} GB of memory for that. Limit the space or use kshell.`):r.ok?(r.max>3e5?`, up to ${(r.disk/1e9).toPrecision(2)} GB of temporary disk space`:''):`. That needs about ${Math.round(r.disk/1e9)} GB of disk space. Limit the orbits.`);$('#est').className=r.ok?'':'bad'}
+  $('#est').textContent=big(r.max)+(r.max==1?' configuration':' configurations')+(r.mem?(r.ok?(r.mem>5e8?`, up to ${(r.mem/1e9).toPrecision(2)} GB of memory`:''):`. ${CODE[S.code]} needs about ${Math.round(r.mem/1e9)} GB of memory for that. Limit the space${S.code=='bigstick'?' or use kshell':''}.`):r.ok?(r.max>3e5?`, up to ${(r.disk/1e9).toPrecision(2)} GB of temporary disk space`:''):`. That needs about ${Math.round(r.disk/1e9)} GB of disk space. Limit the orbits.`);$('#est').className=r.ok?'':'bad'}
   catch(e){if(k!=estN)return;$('#est').textContent=e.message;$('#est').className='bad'}btn()},350)}
 $('#snt').onchange=e=>{const{limits,hw}=S,o=it();fresh(e.target.value);if(JSON.stringify(o.orbits.map(q=>q.label+q.t))==JSON.stringify(it().orbits.map(q=>q.label+q.t))){S.limits=limits;S.hw=hw}draw()}
 $('#code').onclick=e=>{const c=e.target.dataset.c;if(c){S.code=c;draw()}}

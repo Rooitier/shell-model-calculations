@@ -1,5 +1,6 @@
 #!/bin/bash
 # Installs the shell-model interface with KSHELL and BIGSTICK on macOS or Linux.
+# On Windows, install.ps1 prepares the tools and then calls this script to build the codes.
 # Everything goes into this one folder. No administrator password, and no change to
 # existing compilers, Python, Homebrew, conda or shell start-up files.
 # Options: --no-start (do not open the interface afterwards)
@@ -74,7 +75,8 @@ main() {
     Darwin-x86_64) cpu=osx-64;        want=0d6a447ffb45a422089b10da0ee284a975e3c511e8445d561ce527626c542324;;
     Linux-x86_64)  cpu=linux-64;      want=73ffc9f5294c552c6abf3c647a014e3076a19e6dccd01286302e923a1cba9d1d;;
     Linux-aarch64) cpu=linux-aarch64; want=5f052d6b83c48b49cadd4a1819600835e8d9d33052879a9b68c9880de90e4b07;;
-    *) die "this works on macOS and Linux only.";;
+    MSYS*|MINGW*|CYGWIN*) cpu=win-64; want=''; [ -n "${SHELL_MODEL_WINDOWS:-}" ] || die "on Windows, use 'Install on Windows.bat'.";;
+    *) die "this works on macOS, Linux and Windows only.";;
   esac
   os=${cpu%%-*}
 
@@ -89,12 +91,16 @@ main() {
     get "https://github.com/$REPO/archive/refs/heads/main.tar.gz" "$HERE/.new.tgz"
     tar -xzf "$HERE/.new.tgz" -C "$HERE" --strip-components 1; rm -f "$HERE/.new.tgz"
   fi
-  case "$HERE" in *[[:space:]]*|*[\"\'\$\`\\]*) die "the folder path '$HERE' has a space or quote in it, which the compilers cannot handle. Move the folder, for example to your home folder, and run this again.";; esac
-  TOOLS="$HERE/tools"; ENV="$TOOLS/env"; LINK="-L$ENV/lib -Wl,-rpath,$ENV/lib"; LOGS="$TOOLS/logs"
+  [ $os = win ] || case "$HERE" in *[[:space:]]*|*[\"\'\$\`\\]*) die "the folder path '$HERE' has a space or quote in it, which the compilers cannot handle. Move the folder, for example to your home folder, and run this again.";; esac
+  TOOLS="$HERE/tools"; ENV="$TOOLS/env"; LINK="-L$ENV/lib -Wl,-rpath,$ENV/lib"; LOGS="$TOOLS/logs"; PYTHON="$ENV/bin/python3"
+  if [ $os = win ]; then     # relative, so that spaces in the path do no harm; Windows finds the libraries through PATH
+    LINK="-L../../../env/Library/lib -Wl,--stack,268435456"; PYTHON="$ENV/python.exe"
+    export PATH="$ENV/Library/bin:$PATH"      # given here because bash reads Windows' own spelling of it as /bin
+  fi
 
   # Built programs remember where their libraries are, so a moved folder is built again. Only
   # folders this installer made are replaced. Calculations (interface/runs) are never touched.
-  if [ -f "$TOOLS/installed-in" ] && [ "$(cat "$TOOLS/installed-in")" != "$HERE" ]; then
+  if [ $os != win ] && [ -f "$TOOLS/installed-in" ] && [ "$(cat "$TOOLS/installed-in")" != "$HERE" ]; then
     say "This folder was moved, so the programs are built again"
     for x in kshell bigstick; do if [ -f "$HERE/$x/.from-installer" ]; then rm -rf "${HERE:?}/${x:?}"; fi; done
     rm -rf "${HERE:?}/tools"
@@ -117,7 +123,7 @@ main() {
       gfortran openblas make python=3.12 > "$LOGS/packages.log" 2>&1 || { tail -20 "$LOGS/packages.log"; die "the compiler could not be downloaded. Details: $LOGS/packages.log"; }
     rm -rf "${TOOLS:?}/mamba" "${TOOLS:?}/home"; touch "$ENV/.ready"
   fi
-  export PATH="$ENV/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  if [ $os != win ]; then export PATH="$ENV/bin:/usr/bin:/bin:/usr/sbin:/sbin"; fi
 
   say "Downloading and building KSHELL and BIGSTICK from their official sources (a few minutes)"
   local k='' b='' bad=''
@@ -133,10 +139,11 @@ main() {
   [ -z "$bad" ] || die "$bad"
 
   say "Testing both codes on 20Ne"
-  "$ENV/bin/python3" "$HERE/interface/check.py" || die "the test calculation failed or gave a wrong result."
+  "$PYTHON" "$HERE/interface/check.py" || die "the test calculation failed or gave a wrong result."
   if [ $os = linux ]; then menu_entry; fi
 
   say "Installed in $HERE"
+  if [ $os = win ]; then return; fi
   if [ $os = osx ]; then echo "    Next time, double-click 'Start Shell Model.command' in that folder."
   else echo "    Next time, open 'Shell Model Calculations' from your applications menu."; fi
   if [ $start = 1 ]; then exec /bin/bash "$HERE/Start Shell Model.command"; fi

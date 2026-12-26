@@ -13,9 +13,22 @@ RUNS = os.path.join(HERE, 'runs')
 PORT = int(os.environ.get('KSHELL_PORT', 8765))
 THREADS = max(1, (os.cpu_count() or 2) // 2)
 LANC = 200                                    # Lanczos vectors kept on disk
-RAM = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES')
+WIN = os.name == 'nt'
 CODES = {'kshell': 'kshell', 'bigstick': 'BIGSTICK'}
 os.makedirs(RUNS, exist_ok=True)
+
+
+def memory():
+    if not WIN: return os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES')
+    import ctypes
+    class Status(ctypes.Structure):
+        _fields_ = [('size', ctypes.c_ulong), ('load', ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in 'abcdefg']
+    m = Status(); m.size = ctypes.sizeof(m)
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+    return m.a
+
+
+RAM = memory()
 
 EL = ('n H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr '
       'Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu '
@@ -186,6 +199,9 @@ def check_size(dd, c):
     if c['code'] == 'bigstick':         # keeps its Lanczos vectors in memory, 4 bytes per number
         need = big * 4 * min(big, iterations(c['count'] + 4))
         return dict(max=big, mem=need, ok=need < .4 * RAM)
+    if WIN:         # see mode_lv_hdd below
+        need = big * 8 * min(big, LANC)
+        return dict(max=big, mem=need, ok=need < .4 * RAM)
     need, free = big * 8 * LANC, shutil.disk_usage(RUNS).free
     return dict(max=big, disk=need, ok=need < .5 * free)
 
@@ -255,16 +271,19 @@ class Job:
     def cancel(self):
         self.stop = True
         p = self.proc
-        if p and p.poll() is None: os.killpg(p.pid, signal.SIGTERM)
+        if p and p.poll() is None:
+            if WIN: p.kill()
+            else: os.killpg(p.pid, signal.SIGTERM)
 
     def call(self, argv, log, stage, given=None):
         """Run one program in the job folder; returns (exit code, its output)."""
         if self.stop: raise Bad('Stopped.')
         self.stage, self.log = stage, os.path.join(self.dir, log)
         env = dict(os.environ, OMP_NUM_THREADS=str(THREADS), OMP_STACKSIZE='64m', GFORTRAN_UNBUFFERED_PRECONNECTED='y')
+        own = dict(creationflags=subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS) if WIN else dict(start_new_session=True)
         with open(self.log, 'w') as out:
-            self.proc = subprocess.Popen(['nice'] + argv, cwd=self.dir, env=env, stdout=out, stderr=subprocess.STDOUT,
-                                         stdin=subprocess.DEVNULL if given is None else given, start_new_session=True)
+            self.proc = subprocess.Popen(argv if WIN else ['nice'] + argv, cwd=self.dir, env=env, stdout=out, stderr=subprocess.STDOUT,
+                                         stdin=subprocess.DEVNULL if given is None else given, **own)
             if self.stop: self.cancel()
             rc = self.proc.wait()
         self.step += 1
@@ -295,9 +314,11 @@ class Job:
         s = 'pn'[p < 0]
         tag = '%s%d%s' % ('m' if jj is None else 'j', self.c['odd'] if jj is None else jj, s)
         restart = max(int(n * 1.5), 10)
+        # mode_lv_hdd=1 keeps the Lanczos vectors on disk. kshell then renames files over older ones, which
+        # Windows refuses, and it goes on with the old vectors. So on Windows they stay in memory.
         inp = dict(base, fn_ptn='"%s.ptn"' % s, mtot=self.c['odd'] if jj is None else jj,
                    is_double_j='.false.' if jj is None else '.true.', n_eigen=n, n_restart_vec=restart,
-                   max_lanc_vec=max(LANC, restart + 50), maxiter=300, mode_lv_hdd=1, n_block=0,
+                   max_lanc_vec=max(LANC, restart + 50), maxiter=300, mode_lv_hdd=0 if WIN else 1, n_block=0,
                    beta_cm=P.get('beta_cm', '10.0' if it['cm'] else '0.0'))
         if 'orbs_ratio' in P: inp['orbs_ratio'] = P['orbs_ratio']
         if self.c['trans'] and jj is not None: inp['fn_save_wave'] = '"%s.wav"' % tag
@@ -331,8 +352,8 @@ class Job:
         if not dd: raise Bad('No states exist with this parity in this model space.')
         size = check_size(dd, c)
         if not size['ok'] and 'mem' in size:
-            raise Bad('BIGSTICK would need about %.0f GB of memory for this, more than this computer can spare. '
-                      'Limit the space first, or use kshell.' % (size['mem'] / 1e9))
+            raise Bad('%s would need about %.0f GB of memory for this, more than this computer can spare. Limit the space first%s.'
+                      % (CODES[c['code']], size['mem'] / 1e9, ', or use kshell' if c['code'] == 'bigstick' else ''))
         if not size['ok']: raise Bad('This needs about %.0f GB of temporary disk space, more than this computer can spare. '
                                      'Limit the orbits first.' % (size['disk'] / 1e9))
         levels, trans, warn, dropped = (self.bigstick if c['code'] == 'bigstick' else self.kshell)(dd)
@@ -545,6 +566,10 @@ def history():
     return out
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = not WIN      # on Windows this would let two copies share the port
+
+
 class Web(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
@@ -602,7 +627,7 @@ class Web(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     url = 'http://127.0.0.1:%d' % PORT
-    try: srv = ThreadingHTTPServer(('127.0.0.1', PORT), Web)
+    try: srv = Server(('127.0.0.1', PORT), Web)
     except OSError:
         print('Already running, opening', url); webbrowser.open(url); sys.exit()
     print('Shell-model interface at %s\nKeep this window open. Press Ctrl+C to stop.' % url)

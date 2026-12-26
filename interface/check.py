@@ -12,6 +12,9 @@ def run(code):
     if job.state != 'done': sys.exit('%s: %s' % (code, json.dumps(job.info())[:2000]))
     with open(os.path.join(job.dir, 'result.json')) as f: r = json.load(f)
     lv = r['levels']
+    if not r['trans']:
+        with open(job.log, errors='replace') as f: tail = f.read().splitlines()[-45:]
+        sys.exit('\n'.join(tail) + '\n%s gave no transitions. The end of its log is shown above.' % code)
     be2 = max(t['b'] for t in r['trans'] if t['kind'] == 'E2')
     print('    %-9s ground state %.4f MeV, first 2+ at %.4f MeV, largest B(E2) %.2f e2fm4' % (code, lv[0]['e'], lv[1]['ex'], be2))
     return lv[0]['e'], lv[1]['ex'], be2

@@ -15,7 +15,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Double-click installer, without the machine's own compilers
         run: env -i CI=1 HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash install.sh --no-start
       - if: failure()
@@ -33,7 +33,7 @@ jobs:
     steps:
       - name: Add only a downloader, which desktop systems already have
         run: if command -v apt-get; then apt-get update -q && apt-get install -qy wget ca-certificates; else dnf install -qy wget tar gzip; fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Double-click installer
         run: bash "./Install on Linux.sh" --no-start
       - if: failure()

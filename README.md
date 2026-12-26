@@ -1,6 +1,6 @@
 # Shell model calculations
 
-A click-and-choose interface for nuclear shell-model calculations on your own computer (Mac or Linux). Pick a nucleus, a valence space and an interaction, and it shows the level scheme, B(E2) and B(M1) values and branching ratios.
+A click-and-choose interface for nuclear shell-model calculations on your own computer (Mac, Linux or Windows). Pick a nucleus, a valence space and an interaction, and it shows the level scheme, B(E2) and B(M1) values and branching ratios.
 
 **This is only a user interface.** The calculations are done by [KSHELL](https://sites.google.com/alumni.tsukuba.ac.jp/kshell-nuclear) and [BIGSTICK](https://github.com/cwjsdsu/BigstickPublick), with interactions published by the authors listed under [Credits](#credits-and-citations). Please cite them, not this page.
 
@@ -10,38 +10,46 @@ A click-and-choose interface for nuclear shell-model calculations on your own co
 
 Nothing needs to be installed beforehand, and you do not need an administrator password (except for Apple's own tools on a new Mac). You need an internet connection and about 2 GB of disk space.
 
-### The quickest way (Mac and Linux)
+### The quickest way
 
-Open the Terminal app, paste this line and press Enter:
+**Mac and Linux:** open the Terminal app, paste this line and press Enter:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Rooitier/shell-model-calculations/main/install.sh | bash
+```
+
+**Windows 10 and 11:** open PowerShell from the Start menu (the normal one, not as administrator), paste this line and press Enter:
+
+```powershell
+irm https://raw.githubusercontent.com/Rooitier/shell-model-calculations/main/install.ps1 | iex
 ```
 
 It installs into a folder `shell-model-calculations` in your home folder, tests both codes on 20Ne, and opens the interface in your browser. If your Linux says `curl: command not found`, use `wget -qO- https://raw.githubusercontent.com/Rooitier/shell-model-calculations/main/install.sh | bash`.
 
 ### By double-clicking
 
-1. Press the green **Code** button above, then **Download ZIP**, and unzip it. Put the folder somewhere without spaces in its path, such as your home folder or Documents.
+1. Press the green **Code** button above, then **Download ZIP**, and unzip it. On Mac and Linux, put the folder somewhere without spaces in its path, such as your home folder or Documents.
 2. **Mac:** double-click `Install on Mac.command`. The first time, macOS says it cannot check the file, because it is not signed by a paid Apple developer account. Open **System Settings > Privacy & Security**, scroll down and press **Open Anyway**, then double-click it again. The one-line command above avoids this.
    **Linux:** right-click `Install on Linux.sh` and choose **Run as a Program** (on some desktops: allow executing it under Properties first).
+   **Windows:** double-click `Install on Windows.bat`. If Windows says it protected your PC, press **More info**, then **Run anyway**. This appears because the file is not signed by a paid certificate.
 
 On a Mac that has never been used for programming, a window from Apple asks to install the Command Line Tools. Press **Install**; the script waits and continues by itself.
 
 ## Start it again
 
 - **Mac:** double-click `Start Shell Model.command` in the folder.
+- **Windows:** open **Shell Model Calculations** from the Start menu.
 - **Linux:** open **Shell Model Calculations** from the applications menu, or run `Start Shell Model.command` in a terminal.
 
-The page opens at http://127.0.0.1:8765 and is only visible to your own computer. Keep the Terminal window open while you use it, and close it to stop.
+The page opens at http://127.0.0.1:8765 and is only visible to your own computer. Keep the Terminal (or black) window open while you use it, and close it to stop.
 
 ## What the installer does
 
 - It puts its own compiler, OpenBLAS and Python (from [conda-forge](https://conda-forge.org)) in `tools/`, inside this folder. Compilers, Python, Homebrew, conda and shell settings you already have are not used or changed.
 - It downloads KSHELL ver.4 and BIGSTICK 8.0.0 from their authors' own pages and builds them in `kshell/` and `bigstick/`. They are not copied into this repository.
-- On Linux it also adds one menu entry, `~/.local/share/applications/shell-model-calculations.desktop`.
+- On Linux it also adds one menu entry, `~/.local/share/applications/shell-model-calculations.desktop`, and on Windows one Start menu shortcut.
 
-To update, run the installer again with the one-line command. To uninstall, delete the folder (and on Linux the menu entry). Your calculations are in `interface/runs`, so keep that folder if you need them.
+To update, run the installer again with the one-line command. To uninstall, delete the folder (and on Linux and Windows the menu entry). Your calculations are in `interface/runs`, so keep that folder if you need them.
 
 ## If something goes wrong
 
@@ -56,7 +64,7 @@ To update, run the installer again with the one-line command. To uninstall, dele
 - Compare up to three results side by side: another code, another interaction, or another valence space.
 - Save the level scheme as a picture and the results as tables.
 
-Branching ratios count E2 and M1 gamma decay only. Large spaces need limits to fit on a normal computer; the page shows the size before you start. In our checks on 17 nuclei from 12C to 135Te, the two codes agreed to 0.2 keV in energy.
+Branching ratios count E2 and M1 gamma decay only. Large spaces need limits to fit on a normal computer; the page shows the size before you start. On Windows KSHELL keeps its working vectors in memory instead of on disk, so the largest spaces need more memory there. In our checks on 17 nuclei from 12C to 135Te, the two codes agreed to 0.2 keV in energy.
 
 `interface/README.md` describes the files.
 

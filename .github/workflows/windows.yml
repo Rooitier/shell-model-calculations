@@ -1,0 +1,45 @@
+# Runs the Windows installer on a fresh machine, in a folder with a space in its name.
+name: Windows installer
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: shell model
+      - name: Double-click installer
+        run: |
+          cmd /c '"shell model\Install on Windows.bat" -NoStart > screen.log 2>&1'
+          $rc = $LASTEXITCODE; Get-Content screen.log; exit $rc
+      - if: failure()
+        run: |
+          @(Get-Item screen.log) + @(Get-ChildItem "shell model\tools\logs\*.log" -Exclude packages* -ErrorAction SilentlyContinue) | ForEach-Object {
+            $t = (Get-Content $_ -Tail 60 | ForEach-Object { if ($_.Length -gt 300) { $_.Substring(0, 300) } else { $_ } }) -join '%0A'
+            "::error title=$($_.Name)::$t" }
+      - name: Start the interface, calculate 44Ti, and stop a run
+        run: |
+          Start-Process -FilePath "shell model\Start Shell Model.bat" -ArgumentList '--no-open'
+          Start-Sleep 8
+          & "shell model\tools\env\python.exe" "shell model\.github\web_test.py"
+          exit $LASTEXITCODE
+      - name: One-line command
+        env:
+          SHELL_MODEL_REF: ${{ github.ref_name }}
+          SHELL_MODEL_NO_START: 1
+        run: |
+          irm "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/install.ps1" | iex
+          if (-not (Test-Path "$env:USERPROFILE\shell-model-calculations\bigstick\bin\bigstick-openmp.x")) { exit 1 }
